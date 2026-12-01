@@ -3,14 +3,21 @@ const express = require('express');
 const pool = require('../db');
 const requireAuth = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
-const { validateListing } = require('../utils/validate');
+const { validateListing, parsePriceFilter } = require('../utils/validate');
 const { upload, hasValidImageContent, MAX_IMAGES } = require('../middleware/upload');
 
 const router = express.Router();
 
+const PAGE_SIZE = 12;
+const SORT_OPTIONS = {
+  newest: 'l.created_at DESC, l.id DESC',
+  price_asc: 'l.price ASC, l.id DESC',
+  price_desc: 'l.price DESC, l.id DESC',
+};
+
 // Columns shown on a listing card (home page and "my listings")
 const CARD_SELECT = `
-  SELECT l.id, l.title, l.price, l.city, l.item_condition AS itemCondition,
+  SELECT l.id, l.title, l.price, l.city, l.item_condition AS itemCondition, l.status,
          l.created_at AS createdAt, c.name AS category,
          (SELECT id FROM listing_images WHERE listing_id = l.id ORDER BY id LIMIT 1) AS coverImageId
   FROM listings l
@@ -33,9 +40,10 @@ function readListingFields(body) {
   };
 }
 
-// GET /api/listings?search=sofa&category=3
+// GET /api/listings?search=sofa&category=3&minPrice=100&maxPrice=900&sort=price_asc&page=2
+// Sold items are not shown here (they stay visible in "My listings" and by direct link).
 router.get('/', asyncHandler(async (req, res) => {
-  const where = [];
+  const where = ["l.status = 'available'"];
   const params = [];
 
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
@@ -53,9 +61,31 @@ router.get('/', asyncHandler(async (req, res) => {
     params.push(categoryId);
   }
 
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const [rows] = await pool.query(`${CARD_SELECT} ${whereSql} ORDER BY l.created_at DESC, l.id DESC`, params);
-  res.json(rows);
+  const min = parsePriceFilter(req.query.minPrice, 'Minimum price');
+  if (min.error) return res.status(400).json({ error: min.error });
+  const max = parsePriceFilter(req.query.maxPrice, 'Maximum price');
+  if (max.error) return res.status(400).json({ error: max.error });
+  if (min.value !== null && max.value !== null && min.value > max.value) {
+    return res.status(400).json({ error: 'Minimum price cannot be higher than maximum price.' });
+  }
+  if (min.value !== null) { where.push('l.price >= ?'); params.push(min.value); }
+  if (max.value !== null) { where.push('l.price <= ?'); params.push(max.value); }
+
+  const sort = req.query.sort || 'newest';
+  if (!SORT_OPTIONS[sort]) return res.status(400).json({ error: 'Invalid sort option.' });
+
+  const page = req.query.page === undefined ? 1 : Number(req.query.page);
+  if (!Number.isInteger(page) || page < 1) return res.status(400).json({ error: 'Invalid page.' });
+
+  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const [countRows] = await pool.query(`SELECT COUNT(*) AS total FROM listings l ${whereSql}`, params);
+  const total = countRows[0].total;
+
+  const [items] = await pool.query(
+    `${CARD_SELECT} ${whereSql} ORDER BY ${SORT_OPTIONS[sort]} LIMIT ? OFFSET ?`,
+    [...params, PAGE_SIZE, (page - 1) * PAGE_SIZE]
+  );
+  res.json({ items, total, page, pageSize: PAGE_SIZE, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) });
 }));
 
 // GET /api/listings/mine - listings of the logged-in user
@@ -73,7 +103,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   if (!id) return res.status(404).json({ error: 'Listing not found.' });
 
   const [rows] = await pool.query(
-    `SELECT l.id, l.title, l.description, l.price, l.city, l.item_condition AS itemCondition,
+    `SELECT l.id, l.title, l.description, l.price, l.city, l.item_condition AS itemCondition, l.status,
             l.created_at AS createdAt, l.user_id AS userId, l.category_id AS categoryId,
             c.name AS category, u.name AS sellerName, u.phone AS sellerPhone
      FROM listings l
@@ -192,6 +222,26 @@ router.put('/:id', requireAuth, upload.array('images', MAX_IMAGES), asyncHandler
   } finally {
     conn.release();
   }
+}));
+
+// PATCH /api/listings/:id/status - mark a listing as sold or available again (owner only)
+router.patch('/:id/status', requireAuth, asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Listing not found.' });
+
+  const status = req.body && req.body.status;
+  if (status !== 'available' && status !== 'sold') {
+    return res.status(400).json({ error: 'Status must be "available" or "sold".' });
+  }
+
+  const [found] = await pool.query('SELECT user_id FROM listings WHERE id = ?', [id]);
+  if (found.length === 0) return res.status(404).json({ error: 'Listing not found.' });
+  if (found[0].user_id !== req.user.id) {
+    return res.status(403).json({ error: 'You can only change your own listings.' });
+  }
+
+  await pool.query('UPDATE listings SET status = ? WHERE id = ?', [status, id]);
+  res.json({ status });
 }));
 
 // DELETE /api/listings/:id - delete a listing (owner only). Its photos are deleted with it.

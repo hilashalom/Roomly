@@ -7,6 +7,7 @@ import ListingForm from './pages/ListingForm.jsx';
 import MyListings from './pages/MyListings.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import Profile from './pages/Profile.jsx';
 
 // Pages that need a logged-in user send everyone else to the login page
 function ProtectedRoute({ children }) {
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/listings/:id" element={<ListingDetail />} />
           <Route path="/listings/:id/edit" element={<ProtectedRoute><ListingForm /></ProtectedRoute>} />
           <Route path="/my-listings" element={<ProtectedRoute><MyListings /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="*" element={<p className="status">Page not found.</p>} />

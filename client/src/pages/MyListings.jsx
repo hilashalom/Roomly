@@ -5,6 +5,7 @@ import { getMyListings } from '../api.js';
 import DeleteButton from '../components/DeleteButton.jsx';
 import Flash from '../components/Flash.jsx';
 import ListingCard from '../components/ListingCard.jsx';
+import StatusButton from '../components/StatusButton.jsx';
 
 export default function MyListings() {
   const [listings, setListings] = useState([]);
@@ -18,6 +19,10 @@ export default function MyListings() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  function handleStatusChanged(id, status) {
+    setListings(listings.map((listing) => (listing.id === id ? { ...listing, status } : listing)));
+  }
 
   function handleDeleted(id) {
     setListings(listings.filter((listing) => listing.id !== id));
@@ -49,6 +54,8 @@ export default function MyListings() {
             <ListingCard listing={listing} />
             <div className="card-actions">
               <Link to={`/listings/${listing.id}/edit`} className="btn btn-secondary btn-small">Edit</Link>
+              <StatusButton listingId={listing.id} status={listing.status}
+                onChanged={(status) => handleStatusChanged(listing.id, status)} onError={setError} />
               <DeleteButton listingId={listing.id} onDeleted={() => handleDeleted(listing.id)} onError={setError} />
             </div>
           </div>

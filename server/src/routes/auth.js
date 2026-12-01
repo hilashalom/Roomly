@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const requireAuth = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
-const { validateRegister, validateLogin } = require('../utils/validate');
+const { validateRegister, validateLogin, validateProfile } = require('../utils/validate');
 
 const router = express.Router();
 
@@ -63,6 +63,19 @@ router.post('/login', asyncHandler(async (req, res) => {
 
 // GET /api/auth/me  - returns the logged-in user (used to restore a session)
 router.get('/me', requireAuth, asyncHandler(async (req, res) => {
+  const [rows] = await pool.query('SELECT id, name, email, phone FROM users WHERE id = ?', [req.user.id]);
+  if (rows.length === 0) return res.status(401).json({ error: 'Please log in again.' });
+  res.json({ user: publicUser(rows[0]) });
+}));
+
+// PUT /api/auth/me  - update the logged-in user's name and phone
+router.put('/me', requireAuth, asyncHandler(async (req, res) => {
+  const error = validateProfile(req.body);
+  if (error) return res.status(400).json({ error });
+
+  await pool.query('UPDATE users SET name = ?, phone = ? WHERE id = ?',
+    [req.body.name.trim(), req.body.phone.trim(), req.user.id]);
+
   const [rows] = await pool.query('SELECT id, name, email, phone FROM users WHERE id = ?', [req.user.id]);
   if (rows.length === 0) return res.status(401).json({ error: 'Please log in again.' });
   res.json({ user: publicUser(rows[0]) });

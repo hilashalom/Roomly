@@ -37,13 +37,15 @@ CREATE TABLE listings (
   price          DECIMAL(10,2) NOT NULL,
   item_condition ENUM('New','Like New','Good','Fair') NOT NULL,
   city           VARCHAR(80)   NOT NULL,
+  status         ENUM('available','sold') NOT NULL DEFAULT 'available',
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT chk_listings_price CHECK (price >= 0),
   CONSTRAINT fk_listings_user     FOREIGN KEY (user_id)     REFERENCES users(id)      ON DELETE CASCADE,
   CONSTRAINT fk_listings_category FOREIGN KEY (category_id) REFERENCES categories(id),
   INDEX idx_listings_user (user_id),
-  INDEX idx_listings_category (category_id)
+  INDEX idx_listings_category (category_id),
+  INDEX idx_listings_status_created (status, created_at)
 );
 
 -- Photos of a listing, stored directly in the database

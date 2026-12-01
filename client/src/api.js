@@ -39,15 +39,20 @@ async function request(path, { method = 'GET', body, isForm = false } = {}) {
 export const registerUser = (form) => request('/auth/register', { method: 'POST', body: form });
 export const loginUser = (form) => request('/auth/login', { method: 'POST', body: form });
 export const getCurrentUser = () => request('/auth/me');
+export const updateProfile = (form) => request('/auth/me', { method: 'PUT', body: form });
 
 // Categories
 export const getCategories = () => request('/categories');
 
 // Listings
-export function getListings({ search = '', category = '' } = {}) {
+export function getListings({ search = '', category = '', minPrice = '', maxPrice = '', sort = 'newest', page = 1 } = {}) {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
   if (category) params.set('category', category);
+  if (minPrice !== '') params.set('minPrice', minPrice);
+  if (maxPrice !== '') params.set('maxPrice', maxPrice);
+  if (sort !== 'newest') params.set('sort', sort);
+  if (page > 1) params.set('page', page);
   const query = params.toString();
   return request(`/listings${query ? `?${query}` : ''}`);
 }
@@ -55,6 +60,7 @@ export const getMyListings = () => request('/listings/mine');
 export const getListing = (id) => request(`/listings/${id}`);
 export const createListing = (formData) => request('/listings', { method: 'POST', body: formData, isForm: true });
 export const updateListing = (id, formData) => request(`/listings/${id}`, { method: 'PUT', body: formData, isForm: true });
+export const updateListingStatus = (id, status) => request(`/listings/${id}/status`, { method: 'PATCH', body: { status } });
 export const deleteListing = (id) => request(`/listings/${id}`, { method: 'DELETE' });
 
 // Image address used inside <img src="...">

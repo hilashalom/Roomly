@@ -5,7 +5,8 @@ import { getListing, imageUrl } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import DeleteButton from '../components/DeleteButton.jsx';
 import Flash from '../components/Flash.jsx';
-import { formatDate, formatPrice } from '../components/format.js';
+import StatusButton from '../components/StatusButton.jsx';
+import { formatDate, formatPrice, whatsappLink } from '../components/format.js';
 
 export default function ListingDetail() {
   const { id } = useParams();
@@ -45,6 +46,7 @@ export default function ListingDetail() {
       <Flash />
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <Link to="/" className="back-link">&larr; Back to browse</Link>
+      {listing.status === 'sold' && <div className="alert alert-info" role="status">This item has been sold.</div>}
 
       <div className="detail">
         <div className="gallery">
@@ -87,11 +89,22 @@ export default function ListingDetail() {
             <h2>Seller</h2>
             <p className="seller-name">{listing.sellerName}</p>
             <a className="seller-phone" href={`tel:${listing.sellerPhone}`}>{listing.sellerPhone}</a>
+            {!isOwner && (
+              <a className="btn btn-whatsapp" href={whatsappLink(listing.sellerPhone, listing.title)} target="_blank" rel="noopener noreferrer">
+                Message on WhatsApp
+              </a>
+            )}
           </div>
 
           {isOwner && (
             <div className="owner-actions">
               <Link to={`/listings/${listing.id}/edit`} className="btn btn-secondary btn-small">Edit</Link>
+              <StatusButton
+                listingId={listing.id}
+                status={listing.status}
+                onChanged={(status) => setListing({ ...listing, status })}
+                onError={setError}
+              />
               <DeleteButton
                 listingId={listing.id}
                 onDeleted={() => navigate('/my-listings', { state: { flash: 'Listing deleted.' } })}

@@ -20,7 +20,7 @@ export default function Navbar() {
             <>
               <NavLink to="/my-listings">My listings</NavLink>
               <Link to="/listings/new" className="btn btn-primary btn-small">Post an item</Link>
-              <span className="nav-user">Hi, {user.name.split(' ')[0]}</span>
+              <NavLink to="/profile">Hi, {user.name.split(' ')[0]}</NavLink>
               <button className="btn btn-link" onClick={handleLogout}>Log out</button>
             </>
           ) : (

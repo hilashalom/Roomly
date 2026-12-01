@@ -7,16 +7,32 @@ function isText(value) {
   return typeof value === 'string';
 }
 
-function validateRegister({ name, email, phone, password }) {
+function validateName(name) {
   if (!isText(name) || name.trim().length < 2 || name.trim().length > 100) {
     return 'Name must be between 2 and 100 characters.';
   }
-  if (!isText(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 255) {
-    return 'Please enter a valid email address.';
-  }
+  return null;
+}
+
+function validatePhone(phone) {
   if (!isText(phone) || !/^[0-9+\-\s]{7,20}$/.test(phone.trim())) {
     return 'Phone number must be 7-20 characters (digits, spaces, + or -).';
   }
+  return null;
+}
+
+function validateProfile({ name, phone }) {
+  return validateName(name) || validatePhone(phone);
+}
+
+function validateRegister({ name, email, phone, password }) {
+  const nameError = validateName(name);
+  if (nameError) return nameError;
+  if (!isText(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 255) {
+    return 'Please enter a valid email address.';
+  }
+  const phoneError = validatePhone(phone);
+  if (phoneError) return phoneError;
   if (!isText(password) || password.length < 6 || password.length > 100) {
     return 'Password must be at least 6 characters.';
   }
@@ -53,4 +69,15 @@ function validateListing({ title, description, price, categoryId, itemCondition,
   return null;
 }
 
-module.exports = { validateRegister, validateLogin, validateListing };
+// Reads an optional price filter from the query string.
+// Returns { value } (null when empty) or { error }.
+function parsePriceFilter(raw, label) {
+  if (raw === undefined || raw === '') return { value: null };
+  const number = Number(raw);
+  if (typeof raw !== 'string' || Number.isNaN(number) || number < 0 || number > 1000000) {
+    return { error: `${label} must be a number between 0 and 1,000,000.` };
+  }
+  return { value: number };
+}
+
+module.exports = { validateRegister, validateLogin, validateProfile, validateListing, parsePriceFilter };
