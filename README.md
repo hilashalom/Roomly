@@ -12,8 +12,17 @@ Built from scratch as a full-stack web application:
 
 - Register, log in and log out
 - Create, edit and delete your own listings (title, description, price, category, condition, city, up to 5 photos)
-- Browse all listings and view a listing with its photos and the seller's name and phone
-- Search by text and filter by category
+- Mark a listing as sold, or available again
+- Browse listings and view a listing with its photos and the seller's name and phone
+- Search by text, filter by category and price range, sort by newest or price
+- Paged results (12 per page)
+- Contact the seller by phone or WhatsApp
+- Edit your profile (name and phone)
+
+## Documentation
+
+- [Product Requirements (PRD)](docs/PRD.md)
+- [Software Requirements Specification (SRS)](docs/SRS.md)
 
 ## Requirements
 
@@ -49,7 +58,7 @@ npm run dev
 
 Check that it works by opening http://localhost:3001/api/health - you should see `{"status":"ok","database":"connected"}`.
 
-Optional demo data (a demo user and 8 sample listings): `npm run seed-demo`. Demo login: `demo@roomly.test` / `demo1234`.
+Optional demo data (a demo user and 8 sample listings, run it once after step 1): `npm run seed-demo`. Demo login: `demo@roomly.test` / `demo1234`.
 
 ### 3. Start the client
 
@@ -80,6 +89,7 @@ When `client/dist` exists, the Express server also serves the React app, so one 
 
 ```
 database/   schema.sql (tables), seed.sql (categories)
+docs/       PRD.md, SRS.md
 server/     Express API (src/routes, src/middleware, src/utils), scripts/seedDemo.js
 client/     React app (src/pages, src/components)
 ```
@@ -91,11 +101,13 @@ client/     React app (src/pages, src/components)
 | POST | /api/auth/register | Create an account |
 | POST | /api/auth/login | Log in |
 | GET | /api/auth/me | Current user (needs login) |
+| PUT | /api/auth/me | Update name and phone (needs login) |
 | GET | /api/categories | List categories |
-| GET | /api/listings?search=&category= | Browse, search and filter |
+| GET | /api/listings?search=&category=&minPrice=&maxPrice=&sort=&page= | Browse, search, filter, sort and page |
 | GET | /api/listings/mine | My listings (needs login) |
 | GET | /api/listings/:id | Listing details |
 | POST | /api/listings | Create listing (needs login) |
 | PUT | /api/listings/:id | Edit own listing |
+| PATCH | /api/listings/:id/status | Mark own listing as sold or available |
 | DELETE | /api/listings/:id | Delete own listing |
 | GET | /api/images/:id | Photo of a listing |
